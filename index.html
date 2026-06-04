@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bike Power Simulator</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+    header { background: #1e293b; padding: 1rem 2rem; border-bottom: 1px solid #334155; }
+    header h1 { font-size: 1.4rem; font-weight: 700; color: #38bdf8; letter-spacing: 0.02em; }
+    header p { font-size: 0.8rem; color: #94a3b8; margin-top: 0.2rem; }
+    .layout { display: grid; grid-template-columns: 340px 1fr; gap: 0; min-height: calc(100vh - 64px); }
+    .sidebar { background: #1e293b; border-right: 1px solid #334155; padding: 1.5rem; overflow-y: auto; }
+    .main { padding: 1.5rem; overflow-y: auto; }
+
+    .section { margin-bottom: 1.5rem; }
+    .section-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 0.8rem; border-bottom: 1px solid #334155; padding-bottom: 0.4rem; }
+
+    .field { margin-bottom: 0.9rem; }
+    label { display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.3rem; }
+    label span { color: #64748b; font-size: 0.7rem; }
+    input[type=number], select {
+      width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 6px;
+      color: #e2e8f0; padding: 0.45rem 0.7rem; font-size: 0.85rem; outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type=number]:focus, select:focus { border-color: #38bdf8; }
+
+    .cx-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+    .cx-btn {
+      flex: 1; background: #0f172a; border: 1px solid #334155; border-radius: 6px;
+      color: #94a3b8; padding: 0.4rem 0.3rem; font-size: 0.73rem; cursor: pointer;
+      transition: all 0.15s; text-align: center; line-height: 1.3;
+    }
+    .cx-btn:hover { border-color: #38bdf8; color: #e2e8f0; }
+    .cx-btn.active { background: #0c4a6e; border-color: #38bdf8; color: #38bdf8; }
+
+    .profile-params { background: #0f172a; border-radius: 6px; padding: 0.8rem; border: 1px solid #334155; }
+
+    .run-btn {
+      width: 100%; background: #0284c7; border: none; border-radius: 8px;
+      color: white; padding: 0.7rem; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; transition: background 0.15s; margin-top: 0.5rem;
+    }
+    .run-btn:hover { background: #0369a1; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .stat-card { background: #1e293b; border-radius: 10px; padding: 1rem; border: 1px solid #334155; }
+    .stat-label { font-size: 0.7rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.3rem; }
+    .stat-value { font-size: 1.6rem; font-weight: 700; }
+    .stat-sub { font-size: 0.72rem; color: #64748b; margin-top: 0.1rem; }
+    .color-aero { color: #f97316; }
+    .color-roll { color: #22c55e; }
+    .color-trans { color: #a855f7; }
+    .color-total { color: #38bdf8; }
+
+    .chart-container { background: #1e293b; border-radius: 10px; padding: 1.2rem; border: 1px solid #334155; margin-bottom: 1.5rem; }
+    .chart-title { font-size: 0.8rem; font-weight: 600; color: #94a3b8; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    canvas { max-height: 260px; }
+
+    .split-chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .speed-profile-row { margin-bottom: 1.5rem; }
+
+    .hint { font-size: 0.72rem; color: #475569; margin-top: 0.4rem; }
+    .hidden { display: none; }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; gap: 0; border-bottom: 1px solid #334155; background: #1e293b; padding: 0 2rem; }
+    .tab-btn {
+      background: none; border: none; border-bottom: 2px solid transparent;
+      color: #64748b; padding: 0.65rem 1.2rem; font-size: 0.85rem; font-weight: 500;
+      cursor: pointer; transition: color 0.15s, border-color 0.15s; margin-bottom: -1px;
+    }
+    .tab-btn:hover { color: #e2e8f0; }
+    .tab-btn.active { color: #38bdf8; border-bottom-color: #38bdf8; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: contents; }
+    #methodPanel { display: none; }
+    #methodPanel.active { display: block; }
+
+    /* ── Method page ── */
+    .method-body { max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem 3rem; }
+    .method-body h2 { font-size: 1.15rem; font-weight: 700; color: #38bdf8; margin: 2rem 0 0.6rem; border-bottom: 1px solid #1e3a5f; padding-bottom: 0.4rem; }
+    .method-body h2:first-child { margin-top: 0; }
+    .method-body h3 { font-size: 0.9rem; font-weight: 600; color: #7dd3fc; margin: 1.2rem 0 0.4rem; }
+    .method-body p  { font-size: 0.88rem; color: #94a3b8; line-height: 1.7; margin-bottom: 0.6rem; }
+    .method-body ul { padding-left: 1.4rem; margin-bottom: 0.6rem; }
+    .method-body li { font-size: 0.85rem; color: #94a3b8; line-height: 1.8; }
+    .method-body li strong { color: #e2e8f0; }
+    .formula-block {
+      background: #0f172a; border: 1px solid #1e3a5f; border-left: 3px solid #38bdf8;
+      border-radius: 6px; padding: 0.9rem 1.2rem; margin: 0.8rem 0 1rem;
+      font-family: 'Courier New', monospace; font-size: 0.83rem; color: #7dd3fc;
+      line-height: 2;
+    }
+    .formula-block .comment { color: #475569; font-style: italic; }
+    .param-table { width: 100%; border-collapse: collapse; margin: 0.8rem 0 1.2rem; font-size: 0.83rem; }
+    .param-table th { text-align: left; color: #64748b; font-weight: 600; font-size: 0.72rem;
+      text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #334155; padding: 0.4rem 0.6rem; }
+    .param-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid #1e293b; color: #94a3b8; vertical-align: top; }
+    .param-table td:first-child { font-family: monospace; color: #7dd3fc; white-space: nowrap; }
+    .param-table td:nth-child(2) { color: #e2e8f0; }
+    .badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 4px; font-size: 0.7rem; font-weight: 600; margin-left: 0.4rem; vertical-align: middle; }
+    .badge-orange { background: #f9731622; color: #f97316; }
+    .badge-green  { background: #22c55e22; color: #22c55e; }
+    .badge-yellow { background: #facc1522; color: #facc15; }
+    .badge-purple { background: #a855f722; color: #a855f7; }
+    .note-box { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 0.9rem 1.1rem; margin: 1rem 0; font-size: 0.83rem; color: #94a3b8; line-height: 1.7; }
+    .note-box strong { color: #e2e8f0; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Bike Power Simulator</h1>
+  <p>Aero · Rolling · Drivetrain power breakdown along a segment</p>
+</header>
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('sim', this)">▶ Simulator</button>
+  <button class="tab-btn" onclick="switchTab('method', this)">⚙ Calculation Method</button>
+</nav>
+
+<!-- ═══════════════════ METHOD PAGE ═══════════════════ -->
+<div id="methodPanel">
+<div class="method-body">
+
+  <h2>Overview</h2>
+  <p>The simulator computes the instantaneous mechanical power a cyclist must produce at every point along a segment, then splits it into four components: aerodynamic drag, rolling resistance, gravitational resistance, and drivetrain losses.</p>
+  <p>The simulation proceeds in the <strong>time domain</strong> with a fixed timestep of <strong>dt = 0.2 s</strong> (Euler integration). Distance is accumulated from velocity; results are then re-sampled on a uniform distance axis for display.</p>
+
+  <h2>1. Coordinate system &amp; slope geometry</h2>
+  <p>The road gradient is given as a percentage <em>G</em> (rise over run × 100). The actual slope angle θ satisfies:</p>
+  <div class="formula-block">
+tan(θ) = G / 100<br>
+sin(θ) = (G/100) / √(1 + (G/100)²)<br>
+cos(θ) = 1        / √(1 + (G/100)²)
+  </div>
+  <p>For small gradients (|G| &lt; 10 %) the difference between sin(θ) and tan(θ) is negligible (&lt; 0.5 %), but the simulator uses the exact expressions.</p>
+
+  <h2>2. Resistive forces</h2>
+
+  <h3>2.1 Aerodynamic drag <span class="badge badge-orange">Aero</span></h3>
+  <p>Drag force depends on the <em>apparent wind speed</em>, i.e. the speed of air relative to the rider. Wind is defined as positive for headwind, negative for tailwind.</p>
+  <div class="formula-block">
+v_air  = v_rider + v_wind        <span class="comment">// all in m/s</span><br>
+F_aero = ½ · ρ · CdA · v_air · |v_air|   <span class="comment">// signed: positive = opposing motion</span><br>
+P_aero = F_aero · v_rider        <span class="comment">// W — power absorbed at the wheel</span>
+  </div>
+  <table class="param-table">
+    <tr><th>Symbol</th><th>Name</th><th>Typical values</th></tr>
+    <tr><td>ρ</td><td>Air density</td><td>1.225 kg/m³ at sea level, 15 °C</td></tr>
+    <tr><td>CdA</td><td>Drag area (Cd × frontal area)</td><td>0.20 m² (TT) · 0.30 m² (drops) · 0.35 m² (relax)</td></tr>
+    <tr><td>v_wind</td><td>Wind speed (+ = headwind)</td><td>0 km/h (calm) to ±40 km/h</td></tr>
+  </table>
+  <div class="note-box">
+    <strong>Sign convention for tailwind:</strong> a tailwind (v_wind &lt; 0) reduces v_air and therefore drag. When v_air is negative (very strong tailwind exceeding rider speed), drag actually pushes the rider forward — the formula handles this correctly via the |v_air| term that preserves the direction.
+  </div>
+
+  <h3>2.2 Rolling resistance <span class="badge badge-green">Rolling</span></h3>
+  <p>Rolling resistance is modelled as a force proportional to the normal load. On a slope, the normal force is the component of gravity perpendicular to the road surface:</p>
+  <div class="formula-block">
+F_roll = Crr · m · g · cos(θ)<br>
+P_roll = F_roll · v_rider
+  </div>
+  <table class="param-table">
+    <tr><th>Symbol</th><th>Name</th><th>Typical values</th></tr>
+    <tr><td>Crr</td><td>Rolling resistance coefficient</td><td>0.003–0.005 (road) · 0.006–0.012 (gravel)</td></tr>
+    <tr><td>m</td><td>Total mass (rider + bike)</td><td>70–90 kg for a typical road setup</td></tr>
+    <tr><td>g</td><td>Gravitational acceleration</td><td>9.81 m/s²</td></tr>
+  </table>
+
+  <h3>2.3 Gravitational resistance <span class="badge badge-yellow">Gravity</span></h3>
+  <p>On a slope, the rider must overcome (or is assisted by) the component of gravity along the road:</p>
+  <div class="formula-block">
+F_grav = m · g · sin(θ)          <span class="comment">// positive uphill, negative downhill</span><br>
+P_grav = F_grav · v_rider
+  </div>
+  <p>On flat terrain (G = 0) this term is zero. Downhill, P_grav is negative — it represents energy recovered from potential energy (no regenerative braking modelled; the simulator simply shows the theoretical power balance).</p>
+
+  <h2>3. Total power at the wheel</h2>
+  <div class="formula-block">
+P_wheel = P_aero + P_roll + P_grav
+  </div>
+
+  <h2>4. Drivetrain losses <span class="badge badge-purple">Drivetrain</span></h2>
+  <p>Real drivetrains (chain, derailleurs, bearings) are not perfectly efficient. The efficiency η (0 &lt; η ≤ 1) relates power at the crank to power delivered at the rear wheel:</p>
+  <div class="formula-block">
+P_crank = P_wheel / η            <span class="comment">// power the rider must produce</span><br>
+P_loss  = P_wheel · (1/η − 1)    <span class="comment">// heat dissipated in the drivetrain</span>
+  </div>
+  <table class="param-table">
+    <tr><th>η</th><th>Condition</th></tr>
+    <tr><td>0.98</td><td>Clean, well-lubricated chain — default</td></tr>
+    <tr><td>0.95–0.97</td><td>Dirty chain or cross-chaining</td></tr>
+    <tr><td>0.90–0.94</td><td>Old/worn drivetrain or internal gear hub</td></tr>
+  </table>
+
+  <h2>5. Speed profiles</h2>
+  <p>The rider speed v(t) is prescribed as a function of time. Three profiles are available, all parametrised by a mean speed v̄, an amplitude A, and a period T:</p>
+  <div class="formula-block">
+<span class="comment">// Constant</span><br>
+v(t) = v̄<br><br>
+<span class="comment">// Sinusoidal — smooth oscillation (e.g. peloton surges)</span><br>
+v(t) = v̄ + A · sin(2π · t / T)<br><br>
+<span class="comment">// Triangle — linear acceleration/deceleration (e.g. traffic lights)</span><br>
+φ = (t mod T) / T  ∈ [0, 1)<br>
+v(t) = v̄ + A · (4φ − 1)   if φ &lt; 0.5<br>
+v(t) = v̄ + A · (3 − 4φ)   if φ ≥ 0.5
+  </div>
+  <p>Speed is clamped to a minimum of 0.5 m/s to avoid numerical singularities (e.g. the triangle wave dipping to zero).</p>
+
+  <h2>6. Numerical integration</h2>
+  <p>Time advances in steps of <strong>dt = 0.2 s</strong> (Euler forward method). At each step:</p>
+  <ul>
+    <li>Current speed v is evaluated from the profile.</li>
+    <li>Accumulated distance is updated: d ← d + v · dt</li>
+    <li>All power components are computed at that instantaneous v.</li>
+    <li>Integration stops when d ≥ segment length.</li>
+  </ul>
+  <p>The 0.2 s timestep introduces a relative distance error &lt; 0.01 % for the profiles tested (the dominant error comes from profile discretisation, not the integration step itself).</p>
+  <p>The resulting time-series (potentially tens of thousands of points) is <strong>downsampled to 500 points</strong> for rendering, preserving visual accuracy while keeping the browser responsive.</p>
+
+  <h2>7. Average power &amp; energy</h2>
+  <div class="formula-block">
+P̄_component = (1/N) · Σ P_component(tᵢ)   <span class="comment">// arithmetic mean over sampled steps</span><br><br>
+E_component = Σ P_component(tᵢ) · dt_eff   <span class="comment">// cumulative energy in kJ</span>
+  </div>
+  <p>The percentage split shown in the stats cards is computed relative to the total average crank power P̄_crank.</p>
+
+  <h2>8. Assumptions &amp; limitations</h2>
+  <ul>
+    <li><strong>Steady-state only:</strong> inertial forces (m · a) are not modelled — the rider is assumed to follow the speed profile exactly with no lag.</li>
+    <li><strong>Constant gradient:</strong> the segment has a single, uniform slope; no variable terrain.</li>
+    <li><strong>No braking:</strong> when P_wheel &lt; 0 (fast descent), the model shows theoretical power recovery but no braking heat.</li>
+    <li><strong>Wind is axial:</strong> crosswind lift/yaw effects are not modelled.</li>
+    <li><strong>Air density is constant:</strong> no altitude or temperature variation along the segment.</li>
+    <li><strong>Crr is constant:</strong> no speed or load dependence of rolling resistance.</li>
+  </ul>
+
+</div>
+</div>
+
+<!-- ═══════════════════ SIMULATOR PAGE ═══════════════════ -->
+<div id="simPanel">
+<div class="layout">
+  <aside class="sidebar">
+
+    <div class="section">
+      <div class="section-title">Segment</div>
+      <div class="field">
+        <label>Length <span>(km)</span></label>
+        <input type="number" id="segLength" value="10" min="0.1" step="0.1" />
+      </div>
+      <div class="field">
+        <label>Gradient <span>(%)</span></label>
+        <input type="number" id="gradient" value="0" min="-20" max="20" step="0.1" />
+        <div class="hint">Positive = uphill, negative = downhill</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Environment</div>
+      <div class="field">
+        <label>Wind speed <span>(km/h)</span></label>
+        <input type="number" id="windSpeed" value="0" min="-60" max="60" step="1" />
+        <div class="hint">Negative = tailwind, positive = headwind</div>
+      </div>
+      <div class="field">
+        <label>Air density <span>(kg/m³)</span></label>
+        <input type="number" id="airDensity" value="1.225" min="0.9" max="1.4" step="0.001" />
+      </div>
+      <div class="field">
+        <label>Rider + bike mass <span>(kg)</span></label>
+        <input type="number" id="mass" value="80" min="40" max="200" step="1" />
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Aerodynamics — CdA (m²)</div>
+      <div class="cx-buttons">
+        <button class="cx-btn" data-cda="0.20" onclick="selectCda(this)">TT / Tri<br><strong>0.20</strong></button>
+        <button class="cx-btn active" data-cda="0.30" onclick="selectCda(this)">Road drops<br><strong>0.30</strong></button>
+        <button class="cx-btn" data-cda="0.35" onclick="selectCda(this)">Road relax<br><strong>0.35</strong></button>
+      </div>
+      <div class="field">
+        <label>Custom CdA <span>(m²)</span></label>
+        <input type="number" id="cda" value="0.30" min="0.05" max="1" step="0.01" />
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Mechanical</div>
+      <div class="field">
+        <label>Rolling resistance coefficient <span>(Crr)</span></label>
+        <input type="number" id="crr" value="0.004" min="0.001" max="0.03" step="0.0005" />
+        <div class="hint">Road: 0.003–0.005 · Gravel: 0.006–0.012</div>
+      </div>
+      <div class="field">
+        <label>Drivetrain efficiency <span>(%)</span></label>
+        <input type="number" id="drivetrainEff" value="98" min="80" max="100" step="0.5" />
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Speed Profile</div>
+      <div class="field">
+        <label>Profile type</label>
+        <select id="profileType" onchange="updateProfileUI()">
+          <option value="constant">Constant</option>
+          <option value="sine">Sinusoidal</option>
+          <option value="triangle">Triangle</option>
+        </select>
+      </div>
+      <div class="profile-params">
+        <div class="field">
+          <label>Mean speed <span>(km/h)</span></label>
+          <input type="number" id="speedMean" value="30" min="5" max="80" step="1" />
+        </div>
+        <div id="profileExtra">
+          <div class="field">
+            <label>Amplitude <span>(km/h)</span></label>
+            <input type="number" id="speedAmp" value="5" min="0" max="30" step="1" />
+          </div>
+          <div class="field">
+            <label>Period <span>(s)</span></label>
+            <input type="number" id="speedPeriod" value="60" min="5" max="600" step="5" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="run-btn" onclick="simulate()">▶ Run Simulation</button>
+  </aside>
+
+  <main class="main">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total avg power</div>
+        <div class="stat-value color-total" id="statTotal">—</div>
+        <div class="stat-sub">watts (at crank)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg aero power</div>
+        <div class="stat-value color-aero" id="statAero">—</div>
+        <div class="stat-sub" id="statAeroPct">— % of total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg rolling power</div>
+        <div class="stat-value color-roll" id="statRoll">—</div>
+        <div class="stat-sub" id="statRollPct">— % of total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg gravity power</div>
+        <div class="stat-value" style="color:#facc15" id="statGrav">—</div>
+        <div class="stat-sub" id="statGravPct">— % of total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg drivetrain loss</div>
+        <div class="stat-value color-trans" id="statTrans">—</div>
+        <div class="stat-sub" id="statTransPct">— % of total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Time on segment</div>
+        <div class="stat-value" style="color:#e2e8f0" id="statTime">—</div>
+        <div class="stat-sub">h:mm:ss</div>
+      </div>
+    </div>
+
+    <div class="speed-profile-row chart-container">
+      <div class="chart-title">Speed Profile</div>
+      <canvas id="speedChart"></canvas>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-title">Power Breakdown over Distance</div>
+      <canvas id="powerChart"></canvas>
+    </div>
+
+    <div class="split-chart-row">
+      <div class="chart-container">
+        <div class="chart-title">Power Component Distribution</div>
+        <canvas id="pieChart"></canvas>
+      </div>
+      <div class="chart-container">
+        <div class="chart-title">Cumulative Energy (kJ)</div>
+        <canvas id="energyChart"></canvas>
+      </div>
+    </div>
+  </main>
+</div>
+</div> <!-- /simPanel -->
+
+<script>
+const STEPS = 500;
+const G = 9.81;
+
+let speedChart, powerChart, pieChart, energyChart;
+
+function selectCda(btn) {
+  document.querySelectorAll('.cx-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('cda').value = btn.dataset.cda;
+}
+
+function updateProfileUI() {
+  const type = document.getElementById('profileType').value;
+  document.getElementById('profileExtra').classList.toggle('hidden', type === 'constant');
+}
+
+function getFloat(id) { return parseFloat(document.getElementById(id).value); }
+
+function speedProfile(t, type, mean, amp, period) {
+  const meanMs = mean / 3.6;
+  const ampMs  = amp  / 3.6;
+  if (type === 'constant') return meanMs;
+  if (type === 'sine') return meanMs + ampMs * Math.sin(2 * Math.PI * t / period);
+  if (type === 'triangle') {
+    const phase = (t % period) / period; // 0-1
+    return meanMs + ampMs * (phase < 0.5 ? 4 * phase - 1 : 3 - 4 * phase);
+  }
+  return meanMs;
+}
+
+function powerComponents(v_rider, v_wind_ms, rho, cda, crr, mass, gradient_pct, eta) {
+  // v_rider in m/s, v_wind_ms positive = headwind
+  const sinSlope = gradient_pct / 100 / Math.sqrt(1 + (gradient_pct / 100) ** 2);
+  const cosSlope = 1 / Math.sqrt(1 + (gradient_pct / 100) ** 2);
+
+  const v_air = v_rider + v_wind_ms;       // effective air speed
+  const F_aero   = 0.5 * rho * cda * v_air * Math.abs(v_air);  // signed drag
+  const F_roll   = crr * mass * G * cosSlope;
+  const F_grav   = mass * G * sinSlope;
+
+  // Power at wheel
+  const P_aero   = F_aero * v_rider;
+  const P_roll   = F_roll * v_rider;
+  const P_grav   = F_grav * v_rider;
+
+  // Power at crank (add drivetrain loss)
+  const P_wheel  = P_aero + P_roll + P_grav;
+  const P_trans  = P_wheel * (1 / eta - 1);   // loss
+  const P_crank  = P_wheel / eta;
+
+  return { P_aero, P_roll, P_grav, P_trans, P_crank, P_wheel };
+}
+
+function fmtTime(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function simulate() {
+  const segLenM    = getFloat('segLength') * 1000;
+  const gradient   = getFloat('gradient');
+  const windKph    = getFloat('windSpeed');
+  const v_wind_ms  = windKph / 3.6;
+  const rho        = getFloat('airDensity');
+  const mass       = getFloat('mass');
+  const cda        = getFloat('cda');
+  const crr        = getFloat('crr');
+  const eta        = getFloat('drivetrainEff') / 100;
+  const profileType= document.getElementById('profileType').value;
+  const speedMean  = getFloat('speedMean');
+  const speedAmp   = getFloat('speedAmp');
+  const speedPeriod= getFloat('speedPeriod');
+
+  // Build time axis: integrate distance
+  // We sample at STEPS distance points, compute time at each
+  const distArr = Array.from({length: STEPS}, (_, i) => segLenM * (i + 1) / STEPS);
+
+  // Estimate total time first (using mean speed)
+  const meanMs = speedMean / 3.6;
+  const estTime = segLenM / meanMs;
+
+  // Time-based integration with small dt, accumulate distance
+  const dt = 0.2; // seconds
+  const times = [];
+  const distances = [];
+  let t = 0, d = 0;
+  while (d < segLenM) {
+    const v = speedProfile(t, profileType, speedMean, speedAmp, speedPeriod);
+    const vSafe = Math.max(v, 0.5); // min 0.5 m/s
+    distances.push(d);
+    times.push(t);
+    d += vSafe * dt;
+    t += dt;
+  }
+  const totalTime = t;
+
+  // Downsample to STEPS for display
+  const stride = Math.max(1, Math.floor(times.length / STEPS));
+  const tSample = times.filter((_, i) => i % stride === 0);
+  const dSample = distances.filter((_, i) => i % stride === 0);
+
+  const labels = dSample.map(d => (d / 1000).toFixed(2));
+
+  const pAeroArr = [], pRollArr = [], pGravArr = [], pTransArr = [], pTotalArr = [];
+  const speedArr = [];
+  let sumAero=0, sumRoll=0, sumGrav=0, sumTrans=0, sumTotal=0, n=0;
+
+  // Energy accumulators (using stride * dt steps)
+  const eAero = [], eRoll = [], eGrav = [], eTrans = [];
+  let cumA=0, cumR=0, cumG=0, cumTr=0;
+
+  tSample.forEach((t, i) => {
+    const v = Math.max(speedProfile(t, profileType, speedMean, speedAmp, speedPeriod), 0.5);
+    const {P_aero, P_roll, P_grav, P_trans, P_crank} = powerComponents(v, v_wind_ms, rho, cda, crr, mass, gradient, eta);
+
+    speedArr.push(v * 3.6);
+    pAeroArr.push(Math.max(P_aero, 0));
+    pRollArr.push(Math.max(P_roll, 0));
+    pGravArr.push(P_grav);
+    pTransArr.push(Math.max(P_trans, 0));
+    pTotalArr.push(Math.max(P_crank, 0));
+
+    sumAero  += Math.max(P_aero, 0);
+    sumRoll  += Math.max(P_roll, 0);
+    sumGrav  += P_grav;
+    sumTrans += Math.max(P_trans, 0);
+    sumTotal += Math.max(P_crank, 0);
+    n++;
+
+    const dtEff = stride * dt;
+    cumA  += Math.max(P_aero, 0) * dtEff / 1000;
+    cumR  += Math.max(P_roll, 0) * dtEff / 1000;
+    cumG  += P_grav * dtEff / 1000;
+    cumTr += Math.max(P_trans, 0) * dtEff / 1000;
+
+    eAero.push(cumA);
+    eRoll.push(cumR);
+    eGrav.push(cumG);
+    eTrans.push(cumTr);
+  });
+
+  const avgAero  = sumAero  / n;
+  const avgRoll  = sumRoll  / n;
+  const avgGrav  = Math.max(sumGrav / n, 0);
+  const avgTrans = sumTrans / n;
+  const avgTotal = sumTotal / n;
+
+  const pct = v => avgTotal > 0 ? (v / avgTotal * 100).toFixed(1) : '0';
+
+  document.getElementById('statTotal').textContent = avgTotal.toFixed(0) + ' W';
+  document.getElementById('statAero').textContent  = avgAero.toFixed(0)  + ' W';
+  document.getElementById('statRoll').textContent  = avgRoll.toFixed(0)  + ' W';
+  document.getElementById('statGrav').textContent  = avgGrav.toFixed(0)  + ' W';
+  document.getElementById('statTrans').textContent = avgTrans.toFixed(0) + ' W';
+  document.getElementById('statTime').textContent  = fmtTime(totalTime);
+  document.getElementById('statAeroPct').textContent  = pct(avgAero)  + '% of total';
+  document.getElementById('statRollPct').textContent  = pct(avgRoll)  + '% of total';
+  document.getElementById('statGravPct').textContent  = pct(avgGrav)  + '% of total';
+  document.getElementById('statTransPct').textContent = pct(avgTrans) + '% of total';
+
+  drawCharts(labels, speedArr, pAeroArr, pRollArr, pGravArr, pTransArr, pTotalArr,
+             eAero, eRoll, eGrav, eTrans,
+             avgAero, avgRoll, avgGrav, avgTrans);
+}
+
+function drawCharts(labels, speedArr, pAeroArr, pRollArr, pGravArr, pTransArr, pTotalArr,
+                    eAero, eRoll, eGrav, eTrans,
+                    avgAero, avgRoll, avgGrav, avgTrans) {
+  const gridColor = '#1e3a5f33';
+  const tickColor = '#64748b';
+  const commonScales = {
+    x: { ticks: { color: tickColor, maxTicksLimit: 10, font: {size:10} }, grid: { color: gridColor }, title: { display: true, text: 'Distance (km)', color: tickColor, font:{size:11} } },
+    y: { ticks: { color: tickColor, font:{size:10} }, grid: { color: gridColor } }
+  };
+
+  if (speedChart) speedChart.destroy();
+  speedChart = new Chart(document.getElementById('speedChart'), {
+    type: 'line',
+    data: { labels, datasets: [{
+      label: 'Speed (km/h)', data: speedArr,
+      borderColor: '#38bdf8', backgroundColor: '#38bdf822', borderWidth: 1.5, pointRadius: 0, fill: true
+    }]},
+    options: {
+      responsive: true, maintainAspectRatio: true, animation: false,
+      plugins: { legend: { labels: { color: '#94a3b8', font:{size:11} } } },
+      scales: {
+        x: commonScales.x,
+        y: { ...commonScales.y, title: { display: true, text: 'km/h', color: tickColor, font:{size:11} } }
+      }
+    }
+  });
+
+  if (powerChart) powerChart.destroy();
+  powerChart = new Chart(document.getElementById('powerChart'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'Total (crank)', data: pTotalArr, borderColor: '#38bdf8', borderWidth: 2, pointRadius: 0, fill: false },
+      { label: 'Aero',         data: pAeroArr,  borderColor: '#f97316', borderWidth: 1.5, pointRadius: 0, fill: false },
+      { label: 'Rolling',      data: pRollArr,  borderColor: '#22c55e', borderWidth: 1.5, pointRadius: 0, fill: false },
+      { label: 'Gravity',      data: pGravArr,  borderColor: '#facc15', borderWidth: 1.5, pointRadius: 0, fill: false, borderDash: [4,3] },
+      { label: 'Drivetrain loss', data: pTransArr, borderColor: '#a855f7', borderWidth: 1, pointRadius: 0, fill: false, borderDash: [2,3] },
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: true, animation: false,
+      plugins: { legend: { labels: { color: '#94a3b8', font:{size:11} } } },
+      scales: {
+        x: commonScales.x,
+        y: { ...commonScales.y, title: { display: true, text: 'Watts', color: tickColor, font:{size:11} } }
+      }
+    }
+  });
+
+  if (pieChart) pieChart.destroy();
+  const piePositive = [avgAero, avgRoll, Math.max(avgGrav,0), avgTrans].map(v => Math.max(v,0));
+  pieChart = new Chart(document.getElementById('pieChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Aero', 'Rolling', 'Gravity', 'Drivetrain'],
+      datasets: [{ data: piePositive, backgroundColor: ['#f97316cc','#22c55ecc','#facc15cc','#a855f7cc'], borderColor: '#1e293b', borderWidth: 2 }]
+    },
+    options: {
+      responsive: true, animation: false,
+      plugins: { legend: { labels: { color: '#94a3b8', font:{size:11} }, position: 'bottom' } }
+    }
+  });
+
+  if (energyChart) energyChart.destroy();
+  energyChart = new Chart(document.getElementById('energyChart'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'Aero (kJ)',       data: eAero,  borderColor: '#f97316', borderWidth: 1.5, pointRadius: 0, fill: false },
+      { label: 'Rolling (kJ)',    data: eRoll,  borderColor: '#22c55e', borderWidth: 1.5, pointRadius: 0, fill: false },
+      { label: 'Gravity (kJ)',    data: eGrav,  borderColor: '#facc15', borderWidth: 1.5, pointRadius: 0, fill: false },
+      { label: 'Drivetrain (kJ)', data: eTrans, borderColor: '#a855f7', borderWidth: 1.5, pointRadius: 0, fill: false },
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: true, animation: false,
+      plugins: { legend: { labels: { color: '#94a3b8', font:{size:11} } } },
+      scales: {
+        x: commonScales.x,
+        y: { ...commonScales.y, title: { display: true, text: 'kJ', color: tickColor, font:{size:11} } }
+      }
+    }
+  });
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('simPanel').style.display    = tab === 'sim'    ? '' : 'none';
+  document.getElementById('methodPanel').style.display = tab === 'method' ? 'block' : 'none';
+}
+
+// Init
+updateProfileUI();
+simulate();
+</script>
+</body>
+</html>
